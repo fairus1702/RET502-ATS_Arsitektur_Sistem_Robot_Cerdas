@@ -14,7 +14,7 @@
 
 **Asesmen Tengah Semester (ATS) | Arsitektur Sistem Robot Cerdas**
 
-[Deskripsi](#-1-deskripsi-proyek--batasan-ats) · [Video & Preview](#-2-video-simulasi--preview-tampilan) · [Arsitektur](#-3-arsitektur-sistem-low-level-middleware-high-level) · [Topic ROS 2](#-4-daftar-topic-ros-2) · [Segmentasi Warna](#-5-segmentasi-warna-hsv--deteksi-objek) · [Struktur Repo](#-7-struktur-repository) · [Cara Menjalankan](#-8-cara-clone-build--menjalankan-simulasi)
+[Deskripsi](#-1-deskripsi-proyek--batasan-ats) · [Video & Preview](#-2-video-simulasi--preview-tampilan) · [Arsitektur](#-3-arsitektur-sistem-low-level-middleware-high-level) · [Topic ROS 2](#-4-antarmuka-komunikasi-ros-2) · [Segmentasi Warna](#-5-segmentasi-warna-hsv--deteksi-objek) · [Hasil Percobaan](#-8-hasil-percobaan-setelah-clone--dokumentasi-capture) · [Cara Menjalankan](#-10-cara-clone-build--menjalankan-simulasi)
 
 </div>
 
@@ -25,12 +25,14 @@
 1. [Deskripsi Proyek & Batasan ATS](#-1-deskripsi-proyek--batasan-ats)
 2. [Video Simulasi & Preview Tampilan](#-2-video-simulasi--preview-tampilan)
 3. [Arsitektur Sistem (Low-Level, Middleware, High-Level)](#-3-arsitektur-sistem-low-level-middleware-high-level)
-4. [Daftar Topic ROS 2](#-4-daftar-topic-ros-2)
+4. [Antarmuka Komunikasi ROS 2](#-4-antarmuka-komunikasi-ros-2)
 5. [Segmentasi Warna (HSV) & Deteksi Objek](#-5-segmentasi-warna-hsv--deteksi-objek)
-6. [Alur Misi & State Machine Autonomous](#-6-alur-misi--state-machine-autonomous)
+6. [Kontrol Gerak, State Machine & Mekanisme Keamanan](#-6-kontrol-gerak-state-machine--mekanisme-keamanan)
 7. [Struktur Repository](#-7-struktur-repository)
-8. [Cara Clone, Build, & Menjalankan Simulasi](#-8-cara-clone-build--menjalankan-simulasi)
+8. [Hasil Percobaan Setelah Clone & Dokumentasi Capture](#-8-hasil-percobaan-setelah-clone--dokumentasi-capture)
 9. [Catatan Paket `strategy` (Persiapan Robot Fisik)](#-9-catatan-paket-strategy-persiapan-robot-fisik)
+10. [Cara Clone, Build, & Menjalankan Simulasi](#-10-cara-clone-build--menjalankan-simulasi)
+11. [Referensi & Atribusi](#-11-referensi--atribusi)
 
 ---
 
@@ -42,21 +44,27 @@ Repository ini berisi implementasi **simulasi robot bergerak otonom** (*differen
 > Proyek pada tahap **ATS** ini masih dijalankan sepenuhnya dalam **lingkungan simulasi** (belum diujicobakan ke perangkat keras / robot fisik). Meski demikian, struktur kode sudah memisahkan paket `simulation` (khusus simulasi Gazebo/RViz) dan paket `strategy` (kerangka terpisah yang disiapkan untuk integrasi driver hardware robot asli pada tahap lanjutan).
 
 ### Tujuan Misi Robot
-1. Melintasi **10 gerbang bola merah–hijau** secara berurutan dari titik *start* menggunakan kamera depan dan IMU.
-2. Setelah gerbang ke-10, robot memotret **kotak biru** terlebih dahulu lalu **kotak hijau** secara berurutan (file JPG tersimpan otomatis di `src/simulation/captures/`).
+1. Melintasi **10 gerbang bola merah–hijau** secara berurutan dari titik *start* hanya mengandalkan kamera depan dan sensor IMU (tanpa membaca koordinat objek dari simulator).
+2. Setelah gerbang ke-10, robot memotret **kotak biru** terlebih dahulu lalu **kotak hijau** secara berurutan (file JPG berstempel waktu tersimpan otomatis di `src/simulation/captures/`).
 3. Melewati celah di antara kotak biru dan kotak hijau menuju zona akhir.
-4. Melakukan **docking** tepat di depan formasi **3 bola biru** pada titik *finish*.
+4. Melakukan **docking** tepat di depan formasi **3 bola biru** pada titik *finish*, lalu berhenti penuh (`COMPLETED`).
 
-### Spesifikasi Robot Simulasi (`asrc_robot`)
-| Komponen | Spesifikasi |
-|---|---|
-| Tipe Penggerak | Differential Drive (`gz::sim::systems::DiffDrive`) |
-| Jarak Antar Roda (*wheel separation*) | `0.15189 m` |
-| Jari-jari Roda (*wheel radius*) | `0.034 m` |
-| Kamera Depan | `1280 × 720` px, `15 Hz`, FOV horizontal `1.4338 rad` (~82.15°) |
-| Sensor IMU | `100 Hz` (orientasi quaternion & kecepatan sudut `gyro z`) |
-| Odometri Roda | `30 Hz` (`/odom`) + ground truth (`/ground_truth/odom`) |
-| Kecepatan Utama Autonomous | `0.10 m/s` (batas aman controller: `0.3 m/s` linear, `1.5 rad/s` angular) |
+### Spesifikasi Robot & Lingkungan Simulasi
+| Kategori | Parameter | Nilai Konfigurasi |
+|---|---|---|
+| Mekanik | Tipe penggerak | Differential drive (`gz::sim::systems::DiffDrive`) |
+| Mekanik | Jari-jari / diameter roda | `34 mm` / `68 mm` (`0.034 m`) |
+| Mekanik | Jarak antar roda (*wheel separation*) | `151.89 mm` (`0.15189 m`) |
+| Arena | Ukuran arena | `3 × 3 m` (Lintasan A dan Lintasan B) |
+| Arena | Lebar nominal gerbang | `0.34 m` |
+| Kamera | Resolusi & *update rate* | `1280 × 720` px, `15 Hz`, FOV horizontal `1.4338 rad` (~82.15°) |
+| Sensor IMU | *Update rate* | `100 Hz` (orientasi quaternion & kecepatan sudut *gyro* sumbu-Z) |
+| Odometri | *Update rate* | `30 Hz` (`/odom` untuk bantuan lokal, `/ground_truth/odom` untuk visualisasi) |
+| Strategi | Timer kontrol | `0.05 s` (`20 Hz` nominal) |
+| Strategi | Kecepatan linear utama | `0.10 m/s` (batas parameter referensi: `> 0` s/d `0.15 m/s`) |
+| Pengaman | Batas controller | Linear `±0.30 m/s`, Angular `±1.50 rad/s`, timeout `0.5 s` |
+
+*Sumber spesifikasi: [`asrc_robot.urdf`](src/simulation/urdf/asrc_robot.urdf), [`layout.json`](src/simulation/config/layout.json), dan [`simulation`](src/simulation/scripts/simulation).*
 
 ---
 
@@ -66,8 +74,8 @@ Repository ini berisi implementasi **simulasi robot bergerak otonom** (*differen
 - **Link Video Simulasi:** [Folder Video Simulasi ASRC (Google Drive)](https://drive.google.com/drive/folders/1fJKLmsQa74w7ABtSRfAysmyeChL9g5rd?usp=sharing)
 
 > **Klarifikasi Durasi Video (~7 menit vs ~3,5 menit):**
-> Kecepatan gerak robot pada simulasi berjalan normal sesuai standar proyek (**`0.10 m/s`**, dengan perlambatan presisi `0.025–0.055 m/s` saat pendekatan gerbang sudut, pemotretan kotak, dan docking). Secara waktu dunia simulasi (*sim time*), satu kali lintasan selesai dalam **± 3,5–4 menit**.
-> Pada video rekaman, durasi waktu nyata terlihat menjadi sekitar **7 menit** karena **Real-Time Factor (RTF) Gazebo turun ke ~50–54%** akibat komputer merender **Gazebo GUI, RViz2, jendela OpenCV, dan perekaman layar** secara bersamaan (1 detik waktu simulasi membutuhkan ~2 detik waktu nyata).
+> Kecepatan gerak robot pada simulasi berjalan normal sesuai konfigurasi proyek (**`0.10 m/s`**, dengan perlambatan presisi `0.025–0.055 m/s` saat masuk gerbang sudut, pemotretan kotak, dan docking). Di dalam waktu simulasi (*sim time*), satu kali lintasan selesai dalam **± 3,5–4 menit**.
+> Pada video rekaman di laptop ini, durasi waktu nyata terlihat menjadi sekitar **7 menit** karena **Real-Time Factor (RTF) Gazebo turun ke ~50–54%** akibat komputer merender **Gazebo GUI, RViz2, jendela OpenCV, dan perekaman layar** secara bersamaan (1 detik waktu simulasi membutuhkan ~2 detik waktu nyata). Pada perangkat/laptop lain dengan beban grafis lebih ringan, basis kode yang sama dapat berjalan mendekati RTF 100% sehingga selesai dalam waktu nyata lebih singkat.
 
 ### Cuplikan Tampilan Simulasi
 
@@ -94,149 +102,156 @@ Repository ini berisi implementasi **simulasi robot bergerak otonom** (*differen
 
 ## 🏗️ 3. Arsitektur Sistem (Low-Level, Middleware, High-Level)
 
-Arsitektur perangkat lunak di dalam paket `simulation` dibagi menjadi tiga lapisan utama agar mudah dipahami dan nantinya mudah diganti dari simulasi ke robot fisik:
+Arsitektur sistem membentuk **lingkar umpan balik tertutup (*closed feedback loop*)**: setiap gerakan robot mengubah tampilan pada kamera dan pembacaan IMU, yang kemudian dipakai untuk menghitung perintah kecepatan berikutnya. Pemisahan komponen membuat persepsi, logika misi, dan keamanan kontrol dapat diamati secara terpisah.
 
 ```mermaid
-flowchart LR
-    subgraph LL["1. Low-Level Layer (Simulator & Safety Controller)"]
-        GZ["Gazebo Harmonic\n(lintasan_a/b.sdf + asrc_robot.urdf)"]
-        CTRL["Node: controller\n(Limiter 0.3 m/s & Watchdog 0.5 s)"]
-    end
-
-    subgraph MW["2. Middleware Layer (ROS 2 Jazzy & Bridge)"]
-        BR["ros_gz_bridge\n(bridge.yaml)"]
-        RSP["robot_state_publisher & TF2"]
-        VIZ["Node: visualize\n(RViz2 Markers + OpenCV Preview)"]
-    end
-
-    subgraph HL["3. High-Level Layer (Persepsi & Navigasi)"]
-        VIS["Node: vision\n(Segmentasi HSV + Capture JPG)"]
-        SIM["Node: simulation\n(State Machine + Image Servo + Gap Assist)"]
-    end
-
-    GZ -->|"/camera/image_raw, /imu/data, /odom"| BR
-    BR -->|"ROS 2 Sensor Topics"| VIS
-    BR -->|"IMU & Odometry"| SIM
-    BR -->|"TF & Ground Truth"| VIZ
-    RSP -->|"Robot Model TF"| VIZ
-    VIS -->|"/camera/detections & /camera/captures"| SIM
-    VIS -->|"/camera/preview/image"| VIZ
-    SIM -->|"/autonomous/status"| VIS
-    SIM -->|"/autonomous/cmd_vel"| CTRL
-    CTRL -->|"/robot/cmd_vel"| BR
-    BR -->|"Twist Motor Command"| GZ
+flowchart TD
+    G["Gazebo: robot dan lingkungan\n(lintasan_a/b.sdf + asrc_robot.urdf)"] --> B["ROS-Gazebo Bridge\n(ros_gz_bridge / bridge.yaml)"]
+    B -->|"Image dan CameraInfo"| V["Vision node\n(scripts/vision)"]
+    B -->|"IMU dan odometri opsional"| S["Simulation strategy node\n(scripts/simulation)"]
+    V -->|"Deteksi objek & event foto"| S
+    S -->|"Status misi & izin capture"| V
+    S -->|"Autonomous Twist"| C["Robot controller\n(scripts/controller)"]
+    C -->|"Twist terbatasi"| B
+    B -->|"Perintah kecepatan motor"| G
+    V --> P["Preview kamera beranotasi"]
+    B --> R["Visualisasi & RViz2\n(scripts/visualize)"]
+    V --> F["File JPG berstempel waktu"]
 ```
 
-### Penjelasan Masing-Masing Layer
+### Pembagian Lapisan Arsitektur
 
-1. **Low-Level Layer (Simulasi Fisika, Sensor Virtual & Pengaman Aktuator)**
-   - **Gazebo Harmonic** mensimulasikan fisika arena (`lintasan_a.sdf` / `lintasan_b.sdf`), model robot (`asrc_robot.urdf` + mesh `.STL`), penggerak *differential drive*, sensor kamera `1280×720`, IMU `100 Hz`, dan odometri roda `30 Hz`.
-   - **Node `controller`** ([scripts/controller](src/simulation/scripts/controller)) bertindak sebagai lapisan pengaman terakhir sebelum perintah gerak dikirim ke motor simulasi:
-     - Membatasi kecepatan maksimal (`linear_limit = 0.3 m/s`, `angular_limit = 1.5 rad/s`).
-     - Menerapkan *command timeout* (`0.5 detik`): jika node high-level berhenti mengirim perintah, robot otomatis berhenti (`Twist(0, 0)`).
-   - *(Pada robot fisik nanti, layer Gazebo ini digantikan oleh mikrokontroler/driver motor, encoder roda, IMU fisik, dan kamera USB.)*
+| Lapisan | Komponen | Tanggung Jawab | Implementasi |
+|---|---|---|---|
+| **Low-Level** | Simulator & Aktuator | Dinamika fisika robot *differential drive*, arena rintangan, sensor virtual (kamera, IMU, odometri) | [`asrc_robot.urdf`](src/simulation/urdf/asrc_robot.urdf), [`worlds/`](src/simulation/worlds/) |
+| **Low-Level** | Safety Controller | Validasi nilai numerik, pembatas kecepatan (`0.30 m/s`, `1.50 rad/s`), dan *watchdog timeout* `0.5 s` | [`scripts/controller`](src/simulation/scripts/controller) |
+| **Middleware** | ROS–Gazebo Bridge & TF | Menerjemahkan topic Gazebo ↔ ROS 2 (`/clock`, sensor, `cmd_vel`) dan transformasi frame URDF | [`config/bridge.yaml`](src/simulation/config/bridge.yaml), `robot_state_publisher` |
+| **Middleware** | Visualisasi | Menampilkan model robot, jejak lintasan, marker arena, notifikasi foto di RViz2, dan preview OpenCV | [`scripts/visualize`](src/simulation/scripts/visualize), [`capture_notification.cpp`](src/simulation/src/capture_notification.cpp) |
+| **High-Level** | Persepsi (`vision`) | Segmentasi warna HSV, klasifikasi bentuk bola/kotak, dan penyimpanan foto JPG berurutan | [`scripts/vision`](src/simulation/scripts/vision) |
+| **High-Level** | Navigasi (`simulation`) | *Image-based visual servoing*, asosiasi gerbang, bantuan lokal celah, state machine misi, dan docking | [`scripts/simulation`](src/simulation/scripts/simulation) |
 
-2. **Middleware Layer (Komunikasi ROS 2, Bridge & Visualisasi)**
-   - **ROS 2 Jazzy** menghubungkan seluruh node secara *publish–subscribe* asinkron.
-   - **`ros_gz_bridge`** ([config/bridge.yaml](src/simulation/config/bridge.yaml)) menjembatani topic internal Gazebo (`gz.msgs`) menjadi topic standar ROS 2 (`sensor_msgs`, `nav_msgs`, `geometry_msgs`, `tf2_msgs`, `/clock`).
-   - **`robot_state_publisher`** mempublikasikan transformasi link URDF robot (`/tf`).
-   - **Node `visualize`** ([scripts/visualize](src/simulation/scripts/visualize)) dan plugin C++ **`capture_notification`** ([src/capture_notification.cpp](src/simulation/src/capture_notification.cpp)) mengirim jejak robot (`/rviz/robot_trail`), marker arena (`/rviz/arena`), notifikasi foto di RViz2, serta jendela preview kamera OpenCV.
-
-3. **High-Level Layer (Persepsi Visual & Pengambilan Keputusan Otonom)**
-   - **Node `vision`** ([scripts/vision](src/simulation/scripts/vision)) melakukan pengolahan citra OpenCV (segmentasi warna HSV, deteksi bola & kotak), mempublikasikan hasil deteksi ke `/camera/detections`, serta menyimpan foto JPG kotak biru lalu kotak hijau ketika diizinkan oleh status misi.
-   - **Node `simulation`** ([scripts/simulation](src/simulation/scripts/simulation)) menjalankan logika utama navigasi otonom: menggabungkan fitur gambar kamera (*image servoing*), kompensasi heading dari **IMU**, bantuan waypoint lokal berbasis **odometri roda** saat pindah foto / melewati celah (`gap_waypoint_assist`), hingga fase *docking*.
+> **Catatan Integrasi Sensor:** Kamera mengekstrak fitur visual dari piksel gambar, IMU memberi orientasi *yaw* dan redaman laju putar (*gyro*), sedangkan odometri roda (`/odom`) hanya dipakai untuk bantuan manuver lokal saat berpindah foto (`PHOTO_TRANSFER`) dan melewati celah (`GAP_ASSIST`). Node `visualize` membaca `/ground_truth/odom` semata-mata untuk menggambar jejak di RViz2, bukan untuk navigasi. Proyek ini **tidak** menggunakan SLAM maupun *global path planning*.
 
 ---
 
-## 📡 4. Daftar Topic ROS 2
+## 📡 4. Antarmuka Komunikasi ROS 2
 
-Berikut ringkasan topic utama yang aktif selama simulasi berjalan:
+Seluruh komunikasi antarkomponen di dalam paket `simulation` berjalan melalui topic ROS 2 berikut (mengacu pada antarmuka komunikasi sistem yang sama pada [ASRC-Project-1#4](https://github.com/melanicandra/ASRC-Project-1#4-ros-2-communication-interfaces)):
 
-| Topic | Tipe Pesan | Publisher → Subscriber | Fungsi |
+| Topic | Tipe Pesan | Arah / Penggunaan | Fungsi |
 |---|---|---|---|
-| `/camera/image_raw` | `sensor_msgs/Image` | Gazebo Bridge → `vision` | Citra mentah kamera depan robot (`1280×720`, `15 Hz`) |
-| `/camera/camera_info` | `sensor_msgs/CameraInfo` | Gazebo Bridge → `vision` | Parameter kalibrasi intrinsik kamera (`fx, fy, cx, cy`) |
-| `/imu/data` | `sensor_msgs/Imu` | Gazebo Bridge → `simulation` | Orientasi yaw/roll/pitch dan kecepatan sudut *gyro* (`100 Hz`) |
-| `/odom` | `nav_msgs/Odometry` | Gazebo Bridge → `simulation` | Odometri roda untuk bantuan lokal pindah foto & celah (`30 Hz`) |
-| `/ground_truth/odom` | `nav_msgs/Odometry` | Gazebo Bridge → `visualize` | Posisi robot sebenarnya untuk jejak lintasan di RViz2 |
-| `/camera/detections` | `std_msgs/String` (JSON) | `vision` → `simulation` | Daftar objek terdeteksi (`label`, `bbox`, `center`, `area_px`) |
-| `/camera/preview/image` | `sensor_msgs/Image` | `vision` → `visualize` / RViz2 | Preview kamera `640×360` lengkap dengan *bounding box* |
-| `/camera/detections/image` | `sensor_msgs/Image` | `vision` → (opsional monitor) | Stream beranotasi resolusi penuh (aktif jika ada subscriber) |
-| `/camera/captures` | `std_msgs/String` (JSON) | `vision` → `simulation` & RViz | Event saat foto kotak biru / hijau mulai & selesai disimpan |
-| `/camera/capture_status` | `std_msgs/String` (JSON) | `vision` → monitor | Status tahapan pemotretan (`WAITING_GATE`, `CAPTURING`, `DONE`) |
-| `/autonomous/status` | `std_msgs/String` (JSON) | `simulation` → `vision` & monitor | Status fase misi, jumlah gerbang, mode navigasi, & izin foto |
-| `/autonomous/cmd_vel` | `geometry_msgs/Twist` | `simulation` → `controller` | Perintah kecepatan linear (`x`) & angular (`z`) dari logika misi |
-| `/robot/cmd_vel` | `geometry_msgs/Twist` | `controller` → Gazebo Bridge | Perintah kecepatan final ke aktuator *diff drive* Gazebo |
-| `/rviz/robot_trail` | `nav_msgs/Path` | `visualize` → RViz2 | Garis jejak lintasan yang telah dilalui robot |
-| `/rviz/arena` | `visualization_msgs/MarkerArray` | `visualize` → RViz2 | Visualisasi posisi bola, kotak, dan batas arena 3×3 m |
+| `/camera/image_raw` | `sensor_msgs/msg/Image` | Gazebo Bridge → `vision` | Citra kamera mentah (`1280×720`, `15 Hz`) |
+| `/camera/camera_info` | `sensor_msgs/msg/CameraInfo` | Gazebo Bridge → `vision` | Parameter intrinsik kamera (`fx, fy, cx, cy`) |
+| `/imu/data` | `sensor_msgs/msg/Imu` | Gazebo Bridge → `simulation` | Orientasi dan kecepatan sudut (*yaw rate*) |
+| `/odom` | `nav_msgs/msg/Odometry` | Gazebo Bridge → `simulation` | Odometri roda untuk bantuan manuver lokal |
+| `/camera/detections` | `std_msgs/msg/String` | `vision` → `simulation` | Hasil deteksi objek dalam format JSON |
+| `/camera/captures` | `std_msgs/msg/String` | `vision` → `simulation` & RViz | Event saat foto kotak biru/hijau mulai & selesai disimpan |
+| `/camera/capture_status` | `std_msgs/msg/String` | `vision` → monitor | Status tahapan pemotretan (`WAITING_GATE`, `CAPTURING`, `DONE`) |
+| `/autonomous/status` | `std_msgs/msg/String` | `simulation` → `vision` & monitor | Status misi, fase aktif, jumlah gerbang, dan izin capture |
+| `/autonomous/cmd_vel` | `geometry_msgs/msg/Twist` | `simulation` → `controller` | Perintah kecepatan dari logika autonomous |
+| `/robot/cmd_vel` | `geometry_msgs/msg/Twist` | `controller` → Gazebo Bridge | Perintah kecepatan terbatasi menuju aktuator Gazebo |
+| `/camera/preview/image` | `sensor_msgs/msg/Image` | `vision` → `visualize` / RViz2 | Preview kamera `640×360` dengan anotasi *bounding box* |
+| `/camera/detections/image` | `sensor_msgs/msg/Image` | `vision` → (opsional monitor) | Stream deteksi beranotasi resolusi penuh (aktif jika ada subscriber) |
+| `/ground_truth/odom` | `nav_msgs/msg/Odometry` | Gazebo Bridge → `visualize` | Pose sebenarnya untuk jejak lintasan di RViz2 |
+| `/clock` | `rosgraph_msgs/msg/Clock` | Gazebo Bridge → seluruh node | Sinkronisasi waktu simulasi (`use_sim_time`) |
+| `/joint_states` | `sensor_msgs/msg/JointState` | Gazebo Bridge → `robot_state_publisher` | Status posisi/kecepatan joint roda |
+| `/tf` | `tf2_msgs/msg/TFMessage` | Gazebo Bridge & `robot_state_publisher` → RViz2 | Transformasi koordinat antar-frame robot dan arena |
+| `/rviz/robot_trail` | `nav_msgs/msg/Path` | `visualize` → RViz2 | Garis jejak lintasan robot |
+| `/rviz/arena` | `visualization_msgs/msg/MarkerArray` | `visualize` → RViz2 | Marker 3D bola, kotak, dan arena 3×3 m |
+
+**Detail teknis konfigurasi topic:**
+- Di dalam source code-nya, node `controller` berlangganan topic `/cmd_vel`. File [`simulation.launch.py`](src/simulation/launch/simulation.launch.py) melakukan *remapping* `/cmd_vel` menjadi `/autonomous/cmd_vel` sehingga terhubung langsung ke node `simulation` tanpa mengubah kode `controller`.
+- Topic `/autonomous/status`, `/camera/captures`, dan `/camera/capture_status` memakai QoS **`TRANSIENT_LOCAL`**, sehingga subscriber yang baru bergabung (atau plugin notifikasi RViz2) tetap menerima status terakhir.
 
 ---
 
 ## 🎨 5. Segmentasi Warna (HSV) & Deteksi Objek
 
-Proses persepsi visual ditangani oleh fungsi `detect_objects()` di [src/simulation/scripts/vision](src/simulation/scripts/vision) murni dari data piksel kamera (tanpa membaca koordinat objek dari simulator):
+Proses persepsi visual ditangani oleh fungsi `detect_objects()` di [src/simulation/scripts/vision](src/simulation/scripts/vision) murni dari data piksel gambar (tanpa jaringan saraf tiruan dan tanpa membaca pose objek dari Gazebo):
 
-1. **Konversi Ruang Warna (`BGR` → `HSV`)**
-   Frame dari kamera dikonversi dari `BGR` ke **HSV (*Hue, Saturation, Value*)** agar pendeteksian warna lebih stabil terhadap variasi bayangan dibanding RGB.
+1. **Konversi `BGR` → `HSV`**
+   Frame kamera diubah ke ruang warna **HSV (*Hue, Saturation, Value*)** karena lebih mudah memisahkan warna dari intensitas pencahayaan (skala OpenCV: `H: 0–179`, `S: 0–255`, `V: 0–255`).
 
 2. **Thresholding Warna (`cv2.inRange`)**
-   Tiga *mask* warna dibuat dengan rentang nilai OpenCV HSV (`H: 0–179`, `S: 0–255`, `V: 0–255`):
-   | Warna | Rentang HSV (`H, S, V`) | Keterangan |
-   |---|---|---|
-   | **Merah** | `(0, 100, 65)` s/d `(12, 255, 255)` **OR** `(168, 100, 65)` s/d `(179, 255, 255)` | Dua rentang digabung karena Hue merah berada di ujung `0` dan `179` |
-   | **Hijau** | `(35, 90, 45)` s/d `(90, 255, 255)` | Untuk bola gerbang hijau dan kotak hijau |
-   | **Biru** | `(95, 100, 45)` s/d `(135, 255, 255)` | Untuk kotak biru dan bola docking biru |
+   | Warna Objek | Hue (`H`) | Saturation (`S`) | Value (`V`) | Keterangan |
+   |---|---|---|---|---|
+   | **Merah** | `0–12` atau `168–179` | `100–255` | `65–255` | Dua rentang digabung karena Hue merah melingkar di ujung `0` & `179` |
+   | **Hijau** | `35–90` | `90–255` | `45–255` | Bola gerbang hijau dan kotak hijau |
+   | **Biru** | `95–135` | `100–255` | `45–255` | Kotak biru dan bola docking biru |
 
 3. **Pembersihan Noise & Ekstraksi Kontur**
-   - Setiap *mask* dibersihkan dengan operasi morfologi `cv2.MORPH_OPEN` menggunakan kernel `3×3`.
-   - Kontur dicari dengan `cv2.findContours`, lalu disaring agar hanya objek dengan luas `area >= 18 px` dan lebar/tinggi bounding box `>= 5 px` yang diproses.
+   - Mask dibersihkan dengan operasi morfologi `cv2.morphologyEx(..., cv2.MORPH_OPEN, kernel_3x3)` untuk membuang titik noise kecil.
+   - Kontur diekstrak dengan `cv2.findContours`, lalu kontur dengan luas `< 18 px²`, keliling `<= 0`, atau lebar/tinggi bounding box `< 5 px` langsung dibuang.
 
-4. **Klasifikasi Bentuk (Bola vs Kotak)**
-   Dari setiap kontur dihitung jumlah sudut poligon (`cv2.approxPolyDP`), *circularity*, *solidity*, *fill ratio*, dan rasio aspek `w/h`:
-   - **Kotak (`blue_box`, `green_box`)**: memiliki `4–6` sudut (`vertices`), `solidity >= 0.92`, dan `fill >= 0.72` (sesuai proporsi persegi/persegi panjang).
-   - **Bola (`red_ball`, `green_ball`, `blue_ball`)**: memiliki `>= 7` sudut, `circularity >= 0.70`, `solidity >= 0.85`, dan rasio `0.65 <= w/h <= 1.45`.
+4. **Klasifikasi Geometri (Bola vs Kotak)**
+   Karena bola hijau dan kotak hijau memiliki warna yang sama, sistem membedakannya lewat bentuk kontur (`approxPolyDP`, *circularity*, *solidity*, *fill ratio*, dan rasio aspek `w/h`):
+   - **Bola (`red_ball`, `green_ball`, `blue_ball`)**: jumlah sudut `>= 7`, `circularity >= 0.70`, `solidity >= 0.85`, dan rasio `0.65 <= w/h <= 1.45`.
+   - **Kotak (`blue_box`, `green_box`)**: jumlah sudut `4–6`, `solidity >= 0.92`, `fill >= 0.72` (dengan aturan tambahan proporsi persegi/persegi panjang).
 
-5. **Pemotretan Berurutan (JPG Capture)**
-   Setelah gerbang ke-10 selesai (`gates_passed == 10`), node `vision` menunggu izin dari `/autonomous/status` dan memastikan target kotak terlihat stabil selama **3 frame berturut-turut** sebelum menyimpan JPG kualitas 95% ke `src/simulation/captures/` (urutan wajib: **kotak biru dulu**, baru **kotak hijau**).
+5. **Handshake Pemotretan Otomatis (JPG)**
+   Node `vision` hanya memotret setelah gerbang 10/10 selesai dan `/autonomous/status` memberi izin (`capture_allowed_color`), serta target kotak terdeteksi stabil selama **3 frame berturut-turut**. Urutan wajibnya adalah **`box_biru_*.jpg`** terlebih dahulu, baru **`box_hijau_*.jpg`**.
 
 ---
 
-## 🔄 6. Alur Misi & State Machine Autonomous
+## 🔄 6. Kontrol Gerak, State Machine & Mekanisme Keamanan
 
-Di dalam node [scripts/simulation](src/simulation/scripts/simulation), navigasi berjalan menggunakan *state machine* berbasis fase berikut:
+### State Machine Misi Autonomous
+Node `simulation` memisahkan status misi utama (`WAITING`, `RUNNING`, `COMPLETED`, `FAULT`) dari fase manuver berikut:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> WAITING : Tunggu IMU & Kamera valid
+    [*] --> WAITING : Menunggu IMU & Kamera valid
     WAITING --> GATES : Sensor siap
-    GATES --> CLEAR_VIEW : Gerbang 1..9 dilewati / sudut tajam
-    CLEAR_VIEW --> GATES : Maju pendek bersihkan pandangan
-    GATES --> BLUE_CAPTURE : Gerbang 10/10 selesai
-    BLUE_CAPTURE --> PHOTO_TRANSFER : Foto box_biru_*.jpg tersimpan
-    PHOTO_TRANSFER --> GREEN_CAPTURE : Pindah ke posisi foto hijau (odom + IMU)
-    GREEN_CAPTURE --> GAP_ASSIST : Foto box_hijau_*.jpg tersimpan
-    GAP_ASSIST --> DOCK : Melewati celah antar kotak (odom + IMU)
-    DOCK --> COMPLETED : Sejajar di depan 3 bola biru
+    GATES --> CLEAR_VIEW : Gerbang 1..9 lewat / belok tajam
+    CLEAR_VIEW --> GATES : Maju pendek bersihkan FOV
+    GATES --> BLUE_CAPTURE : Gerbang 10/10 terkonfirmasi
+    BLUE_CAPTURE --> PHOTO_TRANSFER : box_biru_*.jpg tersimpan
+    PHOTO_TRANSFER --> GREEN_CAPTURE : Pindah lokal (odom + IMU)
+    GREEN_CAPTURE --> GAP_ASSIST : box_hijau_*.jpg tersimpan
+    GAP_ASSIST --> DOCK : Melewati celah box (odom + IMU)
+    DOCK --> COMPLETED : Sejajar di depan 3 bola biru (v=0, w=0)
     COMPLETED --> [*]
+    GATES -.-> FAULT : Timeout / sensor putus / stall
+    GAP_ASSIST -.-> FAULT : Odometri putus / stall
+    DOCK -.-> FAULT : Target hilang > 35 dtk
 ```
 
-- **Proteksi Kegagalan (`FAULT`)**: jika data IMU terputus `> 1 dtk`, kamera terputus `> 3 dtk`, target tidak ditemukan `> 35 dtk`, atau robot gagal berputar sesuai perintah (indikasi menabrak rintangan), robot langsung masuk mode `FAULT` dan berhenti.
+### Kontrol Kecepatan Visual (`servo()`)
+Untuk menjaga arah menuju target dengan redaman laju putar dari IMU:
+- Kecepatan sudut: $\omega = \mathrm{clip}(2.4\,e - 0.60\,n - 0.10\,g,\,-0.65,\,0.65)$ (dengan $e$ = error sudut target, $n$ = normal gerbang, $g$ = laju yaw IMU).
+- Kecepatan maju: $v = v_{\text{ref}}\,\max(0, \cos(e))^3$ saat $|e| < 0.65\text{ rad}$, sehingga robot otomatis melambat/berhenti untuk meluruskan arah sebelum maju.
+
+### Mekanisme Keamanan Perangkat Lunak
+| Proteksi | Perilaku yang Dikonfigurasi |
+|---|---|
+| Batas linear & angular `controller` | Maksimal `±0.30 m/s` dan `±1.50 rad/s` |
+| *Command timeout* `controller` | Otomatis mengirim `Twist(0, 0)` jika tidak ada perintah baru selama `0.5 s` |
+| Validasi numerik kecepatan | Mengabaikan nilai `NaN`/`Inf` dan memaksa kecepatan nol |
+| Data IMU macet (*stale*) | Jeda gerak setelah `0.3 s`; masuk `FAULT` setelah `1.0 s` |
+| Deteksi kamera macet (*stale*) | Jeda gerak setelah `0.6 s`; masuk `FAULT` setelah `3.0 s` |
+| Pencarian target gagal | Masuk `FAULT` jika target tidak ditemukan selama `> 35 s` |
+| Deteksi macet saat berputar (*turn-stall*) | Masuk `FAULT` jika perintah putar `> 0.25 rad/s` tidak menghasilkan rotasi IMU selama `> 3 s` |
+| Batas waktu misi | Timeout keseluruhan misi `600 s` |
 
 ---
 
 ## 📁 7. Struktur Repository
 
 ```text
-asrc/
-├── docs/
-│   └── images/                     # Screenshot preview simulasi untuk dokumentasi
+RET502-ATS_Arsitektur_Sistem_Robot_Cerdas/
+├── .gitignore                      # Mengabaikan build/, install/, log/, __pycache__/
 ├── README.md                       # Dokumentasi utama proyek
+├── docs/
+│   └── images/                     # Screenshot hasil simulasi
+│       ├── deteksi-awal-kamera.jpg
+│       ├── simulasi-docking.jpg
+│       └── simulasi-navigasi.jpg
 └── src/
     ├── simulation/                 # Paket ROS 2 utama untuk simulasi Gazebo & RViz2
     │   ├── captures/               # Hasil foto JPG otomatis (box_biru_*.jpg & box_hijau_*.jpg)
     │   ├── config/                 # Parameter autonomous, bridge Gazebo, layout, & config RViz2
     │   ├── launch/                 # File launch: a.launch.py, b.launch.py, simulation.launch.py
-    │   ├── meshes/                 # Model 3D (.STL) base, imu, l_wheel, r_wheel
+    │   ├── meshes/                 # Model 3D (.STL): base, imu, l_wheel, r_wheel
     │   ├── scripts/                # Node Python: controller, vision, simulation, visualize
     │   ├── src/                    # Plugin C++ RViz2 (capture_notification.cpp)
     │   ├── urdf/                   # Deskripsi robot asrc_robot.urdf
@@ -250,7 +265,55 @@ asrc/
 
 ---
 
-## 🚀 8. Cara Clone, Build, & Menjalankan Simulasi
+## 🧪 8. Hasil Percobaan Setelah Clone & Dokumentasi Capture
+
+Bagian ini mencatat apa yang benar-benar terjadi ketika workspace `asrc` di-build dan dijalankan setelah proses *clone* / pemasangan paket di laptop uji (dibandingkan dengan eksekusi basis kode yang sama pada perangkat rekan di [melanicandra/ASRC-Project-1](https://github.com/melanicandra/ASRC-Project-1)):
+
+### Alur Kejadian Saat Simulasi Dijalankan (Lintasan B — Uji 15 Desember 2026)
+1. **Inisialisasi (`WAITING` → `RUNNING: GATES`)**:
+   Setelah menjalankan `ros2 launch simulation b.launch.py`, muncul 3 jendela sekaligus: **Gazebo Sim**, **RViz2** (beserta panel kamera robot & garis jejak kuning), dan **Kamera Robot B - OpenCV** dengan kotak deteksi `Bola merah` dan `Bola hijau`. Robot menunggu data IMU & kamera valid, lalu langsung mulai bergerak dari kotak start pada kecepatan dasar `0.10 m/s`.
+2. **Navigasi 10 Gerbang (`GATES`)**:
+   Robot mengenali pasangan bola merah–hijau secara bertahap (`Gerbang dipilih #1` s/d `#10`), meluruskan *heading* pada gerbang tikungan (`ENTRY` / `FACE` / `ACQUIRE`), dan mencatat kemajuan di terminal (`Gerbang image servo dilewati: 1/10` hingga `10/10`). Di RViz2, garis jejak kuning (`/rviz/robot_trail`) terlihat mengikuti lintasan memutar arena 3×3 m melewati seluruh gerbang.
+3. **Pemotretan Kotak Biru & Hijau (`BLUE_CAPTURE` → `PHOTO_TRANSFER` → `GREEN_CAPTURE`)**:
+   Begitu gerbang ke-10 lewat, robot maju sebentar (`CLEAR_VIEW`), lalu mengarah ke **kotak biru** terlebih dahulu dan berhenti sesaat untuk memotret. Setelah `box_biru_*.jpg` tersimpan, robot bermanuver lokal ke sisi kanan/depan **kotak hijau** menggunakan panduan odometri roda + IMU (`PHOTO_TRANSFER`) tanpa menoleh ulang ke kotak biru, lalu memotret `box_hijau_*.jpg`. Plugin RViz2 menampilkan notifikasi *"Foto kotak biru tersimpan"* dan *"Foto kotak hijau tersimpan"*.
+4. **Melewati Celah & Docking (`GAP_ASSIST` → `DOCK` → `COMPLETED`)**:
+   Setelah kedua foto selesai, node `simulation` berpindah ke fase `GAP_ASSIST` untuk melewati celah di antara kotak biru dan kotak hijau, kemudian masuk fase `DOCK`, memusatkan pandangan kamera ke **3 bola biru** di zona akhir, maju perlahan hingga jarak docking tercapai, menyelaraskan *heading* dengan IMU, lalu berhenti penuh.
+5. **Pengaruh Spesifikasi Laptop Berbeda**:
+   Meskipun source code identik dengan [melanicandra/ASRC-Project-1](https://github.com/melanicandra/ASRC-Project-1), pada laptop uji ini menjalankan Gazebo GUI + RViz2 + OpenCV + screencast secara paralel membuat **RTF Gazebo berada di ~50–54%**, sehingga waktu rekaman terasa ~7 menit padahal seluruh urutan logika dan durasi *sim time* (±3,5–4 menit) berjalan normal tanpa *timeout* atau *fault*.
+
+### Dokumentasi Hasil Capture Asli (Uji Coba 15 Desember 2026)
+
+| Target Ke-1: Kotak Biru (`box_biru`) | Target Ke-2: Kotak Hijau (`box_hijau`) |
+| :---: | :---: |
+| <img src="src/simulation/captures/box_biru_20261215_144804_177439.jpg" alt="Hasil capture kotak biru" width="100%"> | <img src="src/simulation/captures/box_hijau_20261215_144842_446583.jpg" alt="Hasil capture kotak hijau" width="100%"> |
+| `box_biru_20261215_144804_177439.jpg` — Foto pertama saat robot sejajar menghadap kotak biru | `box_hijau_20261215_144842_446583.jpg` — Foto kedua setelah berpindah ke kotak hijau (tampak 3 bola biru docking di latar belakang) |
+
+### Ringkasan Observasi Hasil Uji
+| Aspek Pengujian | Kriteria Keberhasilan | Hasil Teramati (Uji 15 Des 2026) |
+|---|---|---|
+| Melewati gerbang | 10 gerbang bola merah–hijau terkonfirmasi | **Berhasil** (`10/10` tercapai tanpa menabrak bola) |
+| Capture kotak biru | JPG valid tersimpan di `src/simulation/captures/` | **Berhasil** (`box_biru_20261215_144804_177439.jpg`) |
+| Capture kotak hijau | JPG valid tersimpan **setelah** kotak biru | **Berhasil** (`box_hijau_20261215_144842_446583.jpg`) |
+| Melewati celah box | Berpindah dari `GREEN_CAPTURE` → `GAP_ASSIST` → `DOCK` tanpa kontak | **Berhasil** (transisi ke `DOCK` tercatat di log) |
+| Docking akhir | Robot mengarah lurus ke tengah 3 bola biru di area finish | **Berhasil** (posisi sejajar di depan 3 bola biru) |
+| Durasi misi | Selesai di bawah batas `timeout = 600 s` (*sim time*) | **Berhasil** (*sim time* ±3,5–4 menit; *wall clock* ~7 menit di RTF ~50–54%) |
+
+---
+
+## 🔧 9. Catatan Paket `strategy` (Persiapan Robot Fisik)
+
+Paket `src/strategy` disiapkan terpisah dari `src/simulation` untuk tahap lanjutan pada robot fisik:
+- Tidak menjalankan Gazebo/RViz dan memakai waktu nyata (`use_sim_time:=false`).
+- Membutuhkan driver hardware terpisah yang mempublikasikan `/camera/image_raw`, `/camera/camera_info`, `/imu/data`, dan `/odom`, serta menerima `/autonomous/cmd_vel`.
+- Contoh menjalankan pada robot fisik (topic dapat di-remap):
+  ```bash
+  ros2 launch strategy a.launch.py cmd_vel_topic:=/cmd_vel image_topic:=/webcam/image_raw camera_info_topic:=/webcam/camera_info
+  ```
+- Pengujian unit logika tanpa simulator tersedia di `src/strategy/tests/` (`pytest`).
+
+---
+
+## 🚀 10. Cara Clone, Build, & Menjalankan Simulasi
 
 ### Prasyarat Sistem
 - **OS:** Ubuntu 24.04 LTS
@@ -277,22 +340,22 @@ ros2 launch simulation a.launch.py
 # ATAU menjalankan Lintasan B
 ros2 launch simulation b.launch.py
 ```
-> **Penting:** Hanya jalankan satu simulasi dalam satu waktu. Hentikan simulasi yang aktif dengan **`Ctrl + C`** sebelum berganti ke lintasan lain.
+> **Penting:** Hanya jalankan satu simulasi dalam satu domain ROS. Hentikan simulasi yang sedang berjalan dengan **`Ctrl + C`** sebelum berganti ke lintasan lain.
 
-### Langkah 3 — Opsi Argumen Launch (Jika Ingin Lebih Ringan)
-Jika laptop terasa berat (RTF turun) saat menampilkan banyak jendela sekaligus, Anda bisa menonaktifkan sebagian tampilan:
+### Langkah 3 — Opsi Argumen Launch (Mempercepat RTF / Mengurangi Beban Grafis)
+Jika laptop terasa berat (RTF turun ke ~50%) saat membuka semua tampilan sekaligus:
 ```bash
 # Matikan jendela preview OpenCV (kamera tetap tampil di panel RViz2)
 ros2 launch simulation b.launch.py camera_window:=false
 
-# Jalankan Gazebo tanpa GUI (headless) — RTF jauh lebih cepat, tetap tampil di RViz2
+# Jalankan Gazebo tanpa GUI (headless) — RTF naik mendekati 100%, visualisasi tetap tampil di RViz2
 ros2 launch simulation b.launch.py gui:=false
 
 # Matikan RViz2 saja
 ros2 launch simulation a.launch.py rviz:=false
 ```
 
-### Langkah 4 — Monitoring Topic (Opsional)
+### Langkah 4 — Monitoring Topic ROS 2 (Opsional)
 Di terminal baru (setelah `source install/setup.bash`):
 ```bash
 # Melihat semua topic yang sedang aktif
@@ -303,17 +366,21 @@ ros2 topic echo /autonomous/status
 
 # Memantau event penyimpanan foto kotak
 ros2 topic echo /camera/captures
+
+# Mengecek frekuensi frame kamera aktual
+ros2 topic hz /camera/image_raw
 ```
 
 ---
 
-## 🔧 9. Catatan Paket `strategy` (Persiapan Robot Fisik)
+## 📚 11. Referensi & Atribusi
 
-Paket `src/strategy` disiapkan terpisah dari `src/simulation` untuk pengembangan ke robot fisik pada tahap berikutnya:
-- Tidak menjalankan Gazebo/RViz dan memakai waktu nyata (`use_sim_time:=false`).
-- Membutuhkan driver hardware terpisah yang mempublikasikan `/camera/image_raw`, `/camera/camera_info`, `/imu/data`, dan `/odom`, serta menerima `/autonomous/cmd_vel`.
-- Contoh perintah menjalankan pada robot fisik (topic dapat di-remap):
-  ```bash
-  ros2 launch strategy a.launch.py cmd_vel_topic:=/cmd_vel image_topic:=/webcam/image_raw camera_info_topic:=/webcam/camera_info
-  ```
-- Pengujian logika tanpa simulator dapat dijalankan menggunakan `pytest` di `src/strategy/tests/`.
+- **Referensi Dokumentasi Rekan (Basis Proyek ASRC yang Sama di Perangkat Berbeda):**
+  - [melanicandra/ASRC-Project-1](https://github.com/melanicandra/ASRC-Project-1) — khususnya bagian *System Architecture* dan *ROS 2 Communication Interfaces* (`#4-ros-2-communication-interfaces`) yang menjadi acuan penstrukturan antarmuka topic, spesifikasi teknis, dan mekanisme keamanan pada proyek ini.
+- **Dokumentasi Teknis Resmi:**
+  - [ROS 2 Jazzy Documentation](https://docs.ros.org/en/jazzy/)
+  - [Gazebo Harmonic Documentation](https://gazebosim.org/docs/harmonic/)
+  - [OpenCV Documentation](https://docs.opencv.org/4.x/)
+- **Source & Atribusi Paket:**
+  - Source simulasi: [`src/simulation/`](src/simulation/) | Source kerangka robot fisik: [`src/strategy/`](src/strategy/)
+  - Manifest paket [`package.xml`](src/simulation/package.xml) mencantumkan **Wildan** sebagai *maintainer* asal paket dengan lisensi **BSD**.
