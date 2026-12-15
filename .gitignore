@@ -1,0 +1,10 @@
+build/
+install/
+log/
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+*.swp
+*~
+.DS_Store
